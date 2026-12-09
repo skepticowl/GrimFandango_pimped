@@ -30,3 +30,6 @@ audio/samples/
 GFWide.log
 .env
 *.key
+
+# Comparison images for the README
+!docs/img/*.jpg

@@ -23,6 +23,16 @@ It builds on [GrimMod](https://github.com/TheHexagonCodes/grimmod) and the
 The voice patch is generated on your PC from your own copy of the game. The AI-redrawn backgrounds
 are a separate download on the [Releases](../../releases) page.
 
+## Before / after
+
+GrimHD backgrounds (left) and the AI-redrawn backgrounds from the release (right).
+Geometry is aligned pixel-for-pixel, so characters, overlays and walk boxes still match.
+
+![mo_1_winws](docs/img/mo_1_winws.jpg)
+![re_0_estla](docs/img/re_0_estla.jpg)
+![pk_0_widha](docs/img/pk_0_widha.jpg)
+![ha_1_revls](docs/img/ha_1_revls.jpg)
+
 ## Requirements
 
 - Grim Fandango Remastered (GOG; Steam should work but is untested)
