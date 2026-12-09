@@ -19,14 +19,16 @@ It builds on [GrimMod](https://github.com/TheHexagonCodes/grimmod) and the
 | `ai/` | Pipeline to redraw the GrimHD backgrounds with an image model (Gemini) or by hand, align them to the original pixel-for-pixel and install them as a GrimMod mod. Overlays and animations are rebuilt to match | GrimHD + GrimMod, Python, ffmpeg |
 | `audio/` | Decoder for the game's MCMP/VIMA voices and tools to resample them properly to 48 kHz and package them as a patch `.LAB` | Python |
 
-**No game assets are included.** This repository contains only code and settings.
-You produce every background, overlay or audio file yourself from your own copy of the game.
+**No original game files are included.** The repository holds only code and settings.
+The voice patch is generated on your PC from your own copy of the game. The AI-redrawn backgrounds
+are a separate download on the [Releases](../../releases) page.
 
 ## Requirements
 
 - Grim Fandango Remastered (GOG; Steam should work but is untested)
-- For `ai/`: [GrimMod 1.1.0 + GrimHD 1.0.1](https://hexagon.codes/grimhd), Python 3.10+ with
-  `numpy opencv-python scipy`, and `ffmpeg` on the PATH
+- For the voices: Python 3.10+ with `numpy scipy` (`pip install numpy scipy`)
+- For the AI backgrounds (ready-made or self-made): [GrimMod 1.1.0 + GrimHD 1.0.1](https://hexagon.codes/grimhd), and, only to make your
+  own, Python 3.10+ with `numpy opencv-python scipy` and `ffmpeg` on the PATH
 - For `ai/gemini_batch.py`: a Gemini API key in the environment variable `GEMINI_API_KEY`
   (billing required; about $0.13 per image at 2K)
 
@@ -59,6 +61,12 @@ the original shaders and `Lua.dll`.
 
 ### AI backgrounds
 
+**Ready-made:** install GrimMod and GrimHD first, then download
+`GrimFandango_pimped_AI_backgrounds_*.zip` from the [Releases](../../releases) page and extract it
+into the game folder (it creates `Mods\gfai`). To remove it, delete `Mods\gfai`.
+
+**Make your own** (or redo rooms you do not like):
+
 ```
 python ai\gfai.py export            # copies the GrimHD backgrounds to ai_todo\<year>\<area>\
 python ai\gemini_batch.py --prova   # dry run: lists the work and the estimated cost
@@ -74,9 +82,13 @@ Rooms listed in `ai/escludi.txt` are never redrawn. The prompt is in `ai/prompt.
 
 ### Voices
 
-`audio/mcmp.py` decodes the voice files. `audio/build_voices.py` resamples the chosen lines
-to 48 kHz and writes them uncompressed. `audio/make_lab.py <folder> VOXPATCH001.LAB` packs
-them into a patch archive placed in the game folder. (A GrimMod mod folder does not work
+The game plays its 24 kHz voices through a poor resampler. Run `crea_voci.bat` (Italian voices)
+or `crea_voci.bat en` (also `fr`, `es`, `de`, `pt`): it takes Manny's lines from your game,
+resamples them properly to 48 kHz with bass -3 dB and writes `VOXPATCH001.LAB` into the game
+folder (about 650 MB, under a minute). To go back to the original voices, delete that file.
+
+Tools in `audio/`: `mcmp.py` decodes the game's MCMP/VIMA voice files, `build_voices.py`
+resamples, `make_lab.py` packs a folder into a `.LAB`. (A GrimMod mod folder does not work
 for voices: the game asserts in `RES.C`.)
 
 ## How it works (short)
@@ -116,3 +128,8 @@ sui fondali GrimHD di TheHexagonCodes. Contiene:
 
 Installazione: metti questa cartella nella cartella del gioco (ad esempio come `GrimFandango_pimped`) e usa i `.bat`
 descritti sopra. Nel gioco scegli il formato 16:9 nel menu *Speciale*.
+
+- **Voci:** lancia `crea_voci.bat`. Crea `VOXPATCH001.LAB` dalla tua copia del gioco; per
+  tornare alle voci originali cancella quel file.
+- **Fondali AI:** installa GrimMod e GrimHD, poi scarica lo zip dei fondali dalla pagina
+  [Releases](../../releases) ed estrailo nella cartella del gioco.
