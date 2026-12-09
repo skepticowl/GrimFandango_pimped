@@ -3,6 +3,9 @@
   python backgrounds.py export          -> copy the 2560x1920 GrimHD backgrounds to ai_todo/<year>/<area>/
   python backgrounds.py install         -> align the images in ai_done/ and install them into Mods/gfai
   python backgrounds.py install --force -> also reinstall images that are already installed
+  python backgrounds.py install --force --installed-only
+                                        -> redo only the backgrounds currently in Mods/gfai
+                                           (e.g. after changing COLOR_LOCK / TONE_MATCH)
   python backgrounds.py remove <name>   -> remove one background from the mod (GrimHD's is used again)
 
 Images in ai_done must have the same name as the background (any of png, jpg, webp).
@@ -14,7 +17,7 @@ import cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import overlays
 
-HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # GrimFandango_pimped folder
+HOME = os.environ.get("GFP_HOME") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # GrimFandango_pimped folder
 GAME = os.environ.get("GF_GAME") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(GAME, "Mods", "grimhd", "assets")
 MOD = os.path.join(GAME, "Mods", "gfai")
@@ -36,6 +39,13 @@ MAX_RESIDUAL = 2.0   # largest local error left after correction, px
 # background. 0 = off, 1 = full. COLOR_SIGMA = radius in pixels (at 2560x1920).
 COLOR_LOCK = 0.85
 COLOR_SIGMA = 40
+# tone match: image models tend to lift the shadows. Per image, the dark and middle tones
+# follow GrimHD's (keeping the original mood), the brightest 15% stays as the AI drew it
+# (lamps, windows, new light). Applied as a luminance scale in linear RGB, so colours keep
+# their saturation. 0 = off, 1 = full.
+TONE_MATCH = 0.8
+TONE_PCT = [0, 5, 15, 30, 50, 70, 85, 95, 100]       # percentiles of lightness
+TONE_W = [1, 1, 1, 1, 0.8, 0.5, 0, 0, 0]               # how much each follows GrimHD
 
 
 def color_lock(orig, out, strength=COLOR_LOCK, sigma=COLOR_SIGMA):
@@ -50,6 +60,34 @@ def color_lock(orig, out, strength=COLOR_LOCK, sigma=COLOR_SIGMA):
     d = cv2.resize(d, (W, H), interpolation=cv2.INTER_CUBIC)
     b[..., 1:] += d * strength
     return cv2.cvtColor(np.clip(b, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+
+
+def _to_lin(x):
+    x = x.astype(np.float32) / 255
+    return np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+
+
+def _to_srgb(x):
+    x = np.clip(x, 0, 1)
+    return (np.where(x <= 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055) * 255 + 0.5).astype(np.uint8)
+
+
+_LUMA = np.array([0.0722, 0.7152, 0.2126], np.float32)   # BGR
+
+
+def tone_match(orig, out, amount=TONE_MATCH):
+    if amount <= 0:
+        return out
+    small = cv2.resize(orig, (640, 480), interpolation=cv2.INTER_AREA)
+    l_orig = np.cbrt(_to_lin(small) @ _LUMA)
+    lin = _to_lin(out)
+    Y = lin @ _LUMA
+    L = np.cbrt(Y)                                        # ~perceptual lightness
+    src = np.percentile(L[::4, ::4], TONE_PCT)
+    dst = np.percentile(l_orig, TONE_PCT)
+    tgt = np.maximum.accumulate(src + (dst - src) * np.array(TONE_W) * amount)
+    L2 = np.interp(L, src, tgt).astype(np.float32)
+    return _to_srgb(lin * ((L2 ** 3 + 1e-6) / (Y + 1e-6))[..., None])
 
 
 def index():
@@ -118,7 +156,7 @@ def align(orig, enh):
     if scale > MAX_SCALE: why.append(f"deformed by {scale*100:.1f}%")
     if resid > MAX_RESIDUAL: why.append(f"residual error {resid:.1f} px")
     info["reason"] = "; ".join(why)
-    out = color_lock(orig, out)
+    out = tone_match(orig, color_lock(orig, out))
     return out, info
 
 
@@ -131,7 +169,7 @@ def side_by_side(orig, out, path):
     cv2.imwrite(path, np.hstack([a, b, ov]), [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
-def install(force=False):
+def install(force=False, installed_only=False):
     idx = index()
     os.makedirs(DONE, exist_ok=True)
     os.makedirs(REVIEW, exist_ok=True)
@@ -156,6 +194,8 @@ def install(force=False):
             d, name = idx[key]
             src = os.path.join(root, f)
             dst = os.path.join(MOD, "assets", d, name)
+            if installed_only and not os.path.exists(dst):
+                continue
             if not force and os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
                 skip += 1; continue
             orig = cv2.imread(os.path.join(SRC, d, name))
@@ -212,6 +252,6 @@ def remove(name):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "export": export()
-    elif cmd == "install": install("--force" in sys.argv)
+    elif cmd == "install": install("--force" in sys.argv, "--installed-only" in sys.argv)
     elif cmd == "remove" and len(sys.argv) > 2: remove(sys.argv[2])
     else: print(__doc__)

@@ -82,6 +82,9 @@ python ai\backgrounds.py remove <name>       # goes back to the GrimHD backgroun
 `install_ai_backgrounds.bat` runs the `install` step. Results go into `Mods\gfai`, which takes priority
 over `Mods\grimhd`. Images that move or deform too much are rejected (thresholds in `ai\backgrounds.py`,
 details in `ai_report.txt`). **Check every image:** image models sometimes add objects or change colours.
+Image models also tend to lift the shadows: `TONE_MATCH` in `aiackgrounds.py` brings the dark and
+middle tones back to GrimHD's for each room, while the brightest tones (lamps, windows, new light)
+stay as the model drew them.
 Rooms listed in `ai\exclude.txt` are never redrawn. The prompt is in `ai\prompt.txt`.
 
 ### Voices
