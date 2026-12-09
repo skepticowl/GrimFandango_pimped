@@ -26,7 +26,7 @@ DONE = os.path.join(HOME, "ai_done")
 REVIEW = os.path.join(HOME, "ai_review")
 REPORT = os.path.join(HOME, "ai_report.txt")
 W, H = 2560, 1920
-CHAPTERS = {"DATA001": "year1", "DATA002": "year2", "DATA003": "year3", "DATA004": "year4"}
+CHAPTERS = {"DATA000": "common", "DATA001": "year1", "DATA002": "year2", "DATA003": "year3", "DATA004": "year4"}
 EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
 # acceptance thresholds (measured at 640x480, i.e. in original game pixels)

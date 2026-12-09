@@ -1,2 +1,10 @@
 # backgrounds never to redraw with AI (one per line)
-lr_0_rstbg   # photo collage with real people: AI alters the faces
+lr_0_rstbg         # photo collage with real people: AI alters the faces
+photofinish        # photo from the ending: the original looks better
+action_0_set       # inventory sets (interactive scenes with animated models)
+cafe_0_set
+chsuit_0_set
+deathrobe_0_set
+nautical_0_chest
+siberian_0_set
+suitset_0_
