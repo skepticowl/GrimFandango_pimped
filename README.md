@@ -1,5 +1,7 @@
 # GrimFandango_pimped: picture and sound upgrades for Grim Fandango Remastered
 
+**Website with interactive before/after comparisons: https://skepticowl.github.io/GrimFandango_pimped/**
+
 *[Versione italiana più sotto](#italiano)*
 
 > **Disclaimer.** This is an unofficial, non-commercial fan project. It is not affiliated with,
