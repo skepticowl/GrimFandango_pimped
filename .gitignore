@@ -33,3 +33,4 @@ GFWide.log
 
 # Comparison images for the README
 !docs/img/*.jpg
+!docs/img/cmp/*.jpg
