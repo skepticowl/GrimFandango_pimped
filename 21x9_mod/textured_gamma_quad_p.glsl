@@ -1,26 +1,26 @@
 #version 330
-// [GrimFandango_pimped] passaggio finale: gamma originale + (solo a schermo intero, modalita' 16:9)
-//   1. ricampionamento bicubico Catmull-Rom
-//   2. riduzione del dithering: filtro bilaterale che leviga le zone uniformi
-//      (muri, cieli, ombre) ma si ferma sui bordi
-//   3. nitidezza applicata solo dove c'e' un bordo vero, non sul rumore
-//   4. antialiasing FXAA: leviga i bordi seghettati dei personaggi 3D
+// [GrimFandango_pimped] final pass: original gamma + (full-screen 16:9 picture only)
+//   1. Catmull-Rom bicubic resampling
+//   2. dithering reduction: bilateral filter that smooths flat areas
+//      (walls, skies, shadows) but stops at edges
+//   3. sharpening applied only on real edges, not on noise
+//   4. FXAA antialiasing: smooths jagged edges on the 3D characters
 //
-// ---- impostazioni --------------------------------------------------------
-const float GFW_BICUBIC   = 0.0;   // 1 = bicubico Catmull-Rom, 0 = bilineare originale
-const float GFW_DENOISE   = 0.4;   // levigatura del dithering: 0 = spenta, 1 = piena
-const float GFW_NOISE     = 0.03;  // differenza di colore considerata "rumore" (0.03-0.08)
-                                   //   alzala se il dithering resta visibile,
-                                   //   abbassala se i dettagli fini si impastano
-const float GFW_SIGMA     = 1.5;   // ampiezza della levigatura in pixel (1.0-3.0)
-const float GFW_FXAA      = 0.5;   // antialiasing: 0 = spento, 1 = pieno
-const float GFW_FXAA_EDGE = 0.166; // contrasto minimo per trattare un bordo (0.063-0.25):
-                                   //   piu' basso = leviga di piu', piu' alto = solo bordi netti
-const float GFW_SHARPNESS = 0.0;   // nitidezza sui bordi: 0 = spenta, 1 = forte
-const float GFW_GAMMA     = 1.0;   // contrasto/scurimento: 1.0 = come il gioco originale,
-                                   //   ~1.25 con luminosita' "normale" = identica ai file
+// ---- settings -----------------------------------------------------------
+const float GFW_BICUBIC   = 0.0;   // 1 = Catmull-Rom bicubic, 0 = original bilinear
+const float GFW_DENOISE   = 0.4;   // dithering smoothing: 0 = off, 1 = full
+const float GFW_NOISE     = 0.03;  // colour difference treated as "noise" (0.03-0.08)
+                                   //   raise it if dithering is still visible,
+                                   //   lower it if fine detail gets smeared
+const float GFW_SIGMA     = 1.5;   // smoothing radius in pixels (1.0-3.0)
+const float GFW_FXAA      = 0.5;   // antialiasing: 0 = off, 1 = full
+const float GFW_FXAA_EDGE = 0.166; // minimum contrast treated as an edge (0.063-0.25):
+                                   //   lower = smooths more, higher = only sharp edges
+const float GFW_SHARPNESS = 0.0;   // edge sharpening: 0 = off, 1 = strong
+const float GFW_GAMMA     = 1.0;   // contrast/darkening: 1.0 = like the original game,
+                                   //   ~1.25 with "normal" brightness = same as the image files
 // --------------------------------------------------------------------------
-const int   GFW_RADIUS    = 3;     // raggio del filtro (7x7 campioni)
+const int   GFW_RADIUS    = 3;     // filter radius (7x7 samples)
 
 layout(std140) uniform PSConstants {
      vec4    MultiplyColor;     vec4    TexelSizeDesaturateGamma;     vec4    ColorKey;
@@ -37,7 +37,7 @@ vec3 fetchT(ivec2 p)
   return texelFetch(ps_Texture0, clamp(p, ivec2(0), gfwSize - 1), 0).rgb;
 }
 
-// Catmull-Rom a 16 campioni con texelFetch (indipendente dal filtro del sampler)
+// 16-sample Catmull-Rom using texelFetch (independent of the sampler's filtering)
 vec3 sampleCatmullRom(vec2 uv)
 {
   vec2 pos = uv * vec2(gfwSize) - 0.5;
@@ -62,8 +62,8 @@ vec3 sampleCatmullRom(vec2 uv)
 
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
-// FXAA (Lottes): cerca la direzione del bordo e media lungo di essa, solo dove
-// il contrasto locale e' alto; le zone uniformi restano intatte
+// FXAA (Lottes): finds the edge direction and averages along it, only where
+// local contrast is high; flat areas are left untouched
 vec3 gfwFxaa(vec2 uv, vec3 rgbM)
 {
   vec2 r = 1.0 / vec2(gfwSize);
@@ -100,13 +100,13 @@ void main ()
     col = base;
 
     if (GFW_DENOISE > 0.0 || GFW_SHARPNESS > 0.0) {
-      vec2 p = ps_TexCoord * vec2(gfwSize) - 0.5;   // posizione continua in texel
-      ivec2 c = ivec2(floor(p + 0.5));             // texel piu' vicino
+      vec2 p = ps_TexCoord * vec2(gfwSize) - 0.5;   // continuous position in texels
+      ivec2 c = ivec2(floor(p + 0.5));             // nearest texel
       float inv2s2 = 1.0 / (2.0 * GFW_SIGMA * GFW_SIGMA);
       float inv2r2 = 1.0 / (2.0 * GFW_NOISE * GFW_NOISE);
-      vec3 bil = vec3(0.0); float bw = 0.0;      // bilaterale (levigatura)
-      vec3 g = vec3(0.0);   float gw = 0.0;      // gaussiana piccola (per la nitidezza)
-      float lmin = 1.0, lmax = 0.0;              // contrasto locale 3x3
+      vec3 bil = vec3(0.0); float bw = 0.0;      // bilateral (smoothing)
+      vec3 g = vec3(0.0);   float gw = 0.0;      // small gaussian (for sharpening)
+      float lmin = 1.0, lmax = 0.0;              // local 3x3 contrast
       for (int dy = -GFW_RADIUS; dy <= GFW_RADIUS; dy++) {
         for (int dx = -GFW_RADIUS; dx <= GFW_RADIUS; dx++) {
           ivec2 q = c + ivec2(dx, dy);
@@ -127,7 +127,7 @@ void main ()
       vec3 smoothc = bil / max(bw, 1e-5);
       col = mix(base, smoothc, GFW_DENOISE);
 
-      // nitidezza solo sui bordi veri: il contrasto locale deve superare il rumore
+      // sharpen only real edges: local contrast must exceed the noise
       float edge = smoothstep(GFW_NOISE * 1.5, GFW_NOISE * 5.0, lmax - lmin);
       vec3 detail = base - g / max(gw, 1e-5);
       col += detail * (GFW_SHARPNESS * 1.5) * edge;

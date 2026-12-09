@@ -1,0 +1,13 @@
+@echo off
+rem Removes the 16:9 / 21:9 mods: restores the original shaders and Lua.dll.
+rem Mods in the Mods folder (grimhd, gfai) and VOXPATCH001.LAB are not touched: delete them by hand if you want.
+cd /d "%~dp0.."
+if not exist "GrimFandango.exe" (echo Put the GrimFandango_pimped folder inside the game folder, next to GrimFandango.exe. & pause & exit /b 1)
+if exist "GrimFandango_pimped_backup\textured_gamma_quad_v.glsl" copy /y "GrimFandango_pimped_backup\*.glsl" "x86\shaders\compiled\" >nul
+if exist "Lua_orig.dll" (
+  del /q "Lua.dll" || (echo Close the game and try again. & pause & exit /b 1)
+  ren "Lua_orig.dll" "Lua.dll"
+)
+if exist "GFWide.ini" del /q "GFWide.ini"
+echo GrimFandango_pimped removed.
+pause

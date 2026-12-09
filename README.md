@@ -16,14 +16,10 @@ It builds on [GrimMod](https://github.com/TheHexagonCodes/grimmod) and the
 
 | Part | What it does | Needs |
 |---|---|---|
-| `shader_mod` | Final-pass shader: anti-dithering (bilateral filter), FXAA on 3D characters, optional bicubic resampling and edge sharpening, gamma control | the game only |
-| `Widescreen_mod` | For 21:9 monitors: crops the game's 16:9 mode to 21:9 and scrolls the view vertically to follow Manny | the game only |
-| `ai/` | Pipeline to redraw the GrimHD backgrounds with an image model (Gemini) or by hand, align them to the original pixel-for-pixel and install them as a GrimMod mod. Overlays and animations are rebuilt to match | GrimHD + GrimMod, Python, ffmpeg |
-| `audio/` | Decoder for the game's MCMP/VIMA voices and tools to resample them properly to 48 kHz and package them as a patch `.LAB` | Python |
-
-**No original game files are included.** The repository holds only code and settings.
-The voice patch is generated on your PC from your own copy of the game. The AI-redrawn backgrounds
-are a separate download on the [Releases](../../releases) page.
+| `16x9_mod` | For TVs and normal 16:9 screens: final-pass shader with anti-dithering (bilateral filter), FXAA on 3D characters, optional bicubic resampling, sharpening and gamma | the game only |
+| `21x9_mod` | For ultrawide monitors: the same filters, plus a 21:9 crop of the game's 16:9 picture that scrolls up and down to follow Manny | the game only |
+| AI backgrounds | Redrawn backgrounds aligned pixel-for-pixel to GrimHD, with matching overlays and animations (ready-made download, or make your own with `ai/`) | GrimMod + GrimHD |
+| `make_voices.bat` | Rebuilds Manny's voice lines at 48 kHz from your own game files | Python |
 
 ## Before / after
 
@@ -38,70 +34,67 @@ Geometry is aligned pixel-for-pixel, so characters, overlays and walk boxes stil
 ## Requirements
 
 - Grim Fandango Remastered (GOG; Steam should work but is untested)
+- For the AI backgrounds: [GrimMod 1.1.0 + GrimHD 1.0.1](https://hexagon.codes/grimhd)
 - For the voices: Python 3.10+ with `numpy scipy` (`pip install numpy scipy`)
-- For the AI backgrounds (ready-made or self-made): [GrimMod 1.1.0 + GrimHD 1.0.1](https://hexagon.codes/grimhd), and, only to make your
-  own, Python 3.10+ with `numpy opencv-python scipy` and `ffmpeg` on the PATH
-- For `ai/gemini_batch.py`: a Gemini API key in the environment variable `GEMINI_API_KEY`
-  (billing required; about $0.13 per image at 2K)
+- Only to make your own backgrounds: Python with `numpy opencv-python scipy`, `ffmpeg` on the PATH,
+  and for `ai/redraw_with_gemini.py` a Gemini API key in `GEMINI_API_KEY` (about $0.13 per image at 2K)
 
 ## Install
 
-Put this folder **inside the game folder**, next to `GrimFandango.exe`. The folder name does not matter.
-The scripts find the game from there; to use another location, set `GF_GAME`.
+1. Download the source zip from the [latest release](../../releases/latest) and extract it **inside the
+   game folder**, next to `GrimFandango.exe`. The folder name does not matter.
+2. Close the game before running any of the scripts below.
+3. In the game, choose the **16:9** format in the *Special* menu (not in the graphics options).
 
-Close the game before running any script.
+The first time any mod is installed, the original shaders are saved to `GrimFandango_pimped_backup`.
 
-### 16:9 TV (picture filters only)
+### 16x9_mod: TVs and normal monitors
 
-1. In the game, choose the **16:9** format in the *Special* menu (not in the graphics options).
-2. Run `Widescreen_mod\disattiva_Widescreen_mod.bat`. It installs the `shader_mod` shaders
-   (the originals are saved to `GrimFandango_pimped_backup` the first time).
+Run `16x9_mod\install_16x9_mod.bat`. Tune the filters in the settings block at the top of
+`16x9_mod\textured_gamma_quad_p.glsl`, then run the script again.
 
-Tune the filters in the settings block at the top of `shader_mod/textured_gamma_quad_p.glsl`.
+### 21x9_mod: ultrawide monitors
 
-### 21:9 monitor (crop + scroll following Manny)
+1. Download `Lua.dll` from the [latest release](../../releases/latest) and put it in `21x9_mod\`
+   (or build it with `src\build.bat`, Visual Studio 2022 Build Tools, x86).
+2. Run `21x9_mod\install_21x9_mod.bat`. The game's own `Lua.dll` is renamed to `Lua_orig.dll`,
+   and the proxy forwards every call to it.
+3. Settings are in `GFWide.ini` in the game folder (each one is explained in the file).
 
-1. Get `Lua.dll` from the [Releases](../../releases) page and put it in `Widescreen_mod\`,
-   or build it with `src\build.bat` (Visual Studio 2022 Build Tools, x86).
-2. In the game, choose **16:9** in the *Special* menu.
-3. Run `Widescreen_mod\installa_Widescreen_mod.bat`. The game's own `Lua.dll` is renamed to
-   `Lua_orig.dll`, and the proxy forwards every call to it.
-4. Settings are in `GFWide.ini` in the game folder (comments in the file; the name comes from the project's earlier codename).
-
-`disattiva_Widescreen_mod.bat` goes back to the TV setup. `disinstalla_tutto.bat` restores
-the original shaders and `Lua.dll`.
+Switch back with `16x9_mod\install_16x9_mod.bat`. Remove everything with `uninstall_all.bat`.
 
 ### AI backgrounds
 
 **Ready-made:** install GrimMod and GrimHD first, then download
-`GrimFandango_pimped_AI_backgrounds_*.zip` from the [Releases](../../releases) page and extract it
-into the game folder (it creates `Mods\gfai`). To remove it, delete `Mods\gfai`.
+[`GrimFandango_pimped_AI_backgrounds_v0.1.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.1.0/GrimFandango_pimped_AI_backgrounds_v0.1.zip)
+(1.3 GB) and extract it into the game folder (it creates `Mods\gfai`). To remove it, delete `Mods\gfai`.
 
 **Make your own** (or redo rooms you do not like):
 
 ```
-python ai\gfai.py export            # copies the GrimHD backgrounds to ai_todo\<year>\<area>\
-python ai\gemini_batch.py --prova   # dry run: lists the work and the estimated cost
-python ai\gemini_batch.py anno1     # redraws year 1 with Gemini, then aligns and installs
-python ai\gfai.py install           # aligns images you placed in ai_done\ and installs them
-python ai\gfai.py remove <name>     # goes back to the GrimHD background for one room
+python ai\backgrounds.py export              # copies the GrimHD backgrounds to ai_todo\<year>\<area>\
+python ai\redraw_with_gemini.py --dry-run    # lists the work and the estimated cost
+python ai\redraw_with_gemini.py year1        # redraws year 1 with Gemini, then aligns and installs
+python ai\backgrounds.py install             # aligns images you put in ai_done\ and installs them
+python ai\backgrounds.py remove <name>       # goes back to the GrimHD background for one room
 ```
 
-Results go into `Mods\gfai`, which takes priority over `Mods\grimhd`. Images that move or
-deform too much are rejected (see the thresholds in `gfai.py` and `ai_report.txt`).
-**Check every image:** image models sometimes add objects or change colours.
-Rooms listed in `ai/escludi.txt` are never redrawn. The prompt is in `ai/prompt.txt`.
+`install_ai_backgrounds.bat` runs the `install` step. Results go into `Mods\gfai`, which takes priority
+over `Mods\grimhd`. Images that move or deform too much are rejected (thresholds in `ai\backgrounds.py`,
+details in `ai_report.txt`). **Check every image:** image models sometimes add objects or change colours.
+Rooms listed in `ai\exclude.txt` are never redrawn. The prompt is in `ai\prompt.txt`.
 
 ### Voices
 
-The game plays its 24 kHz voices through a poor resampler. Run `crea_voci.bat` (Italian voices)
-or `crea_voci.bat en` (also `fr`, `es`, `de`, `pt`): it takes Manny's lines from your game,
-resamples them properly to 48 kHz with bass -3 dB and writes `VOXPATCH001.LAB` into the game
-folder (about 650 MB, under a minute). To go back to the original voices, delete that file.
+The game plays its 24 kHz voices through a poor resampler. Run `make_voices.bat` for English voices,
+or add the language of your game: `make_voices.bat it` (also `fr`, `es`, `de`, `pt`). It takes
+Manny's lines from your game, resamples them properly to 48 kHz with bass -3 dB and writes
+`VOXPATCH001.LAB` into the game folder (about 650 MB, under a minute). To go back to the original
+voices, delete that file.
 
-Tools in `audio/`: `mcmp.py` decodes the game's MCMP/VIMA voice files, `build_voices.py`
-resamples, `make_lab.py` packs a folder into a `.LAB`. (A GrimMod mod folder does not work
-for voices: the game asserts in `RES.C`.)
+Tools in `audio\`: `mcmp.py` decodes the game's MCMP/VIMA voice files, `build_voices.py` resamples,
+`make_lab.py` packs a folder into a `.LAB`. (A GrimMod mod folder does not work for voices: the game
+asserts in `RES.C`.)
 
 ## How it works (short)
 
@@ -131,17 +124,21 @@ GrimFandango_pimped is released under the **GNU GPL v3** (see `LICENSE`), as req
 GrimFandango_pimped è un insieme di aggiunte per **Grim Fandango Remastered** (GOG) basato su GrimMod e
 sui fondali GrimHD di TheHexagonCodes. Contiene:
 
-- shader con anti-dithering e FXAA;
-- ritaglio 21:9 con scorrimento che segue Manny;
-- pipeline per rielaborare i fondali con l'AI;
-- strumenti per ricampionare le voci.
+- `16x9_mod`: filtri anti-dithering e FXAA per TV e monitor 16:9;
+- `21x9_mod`: ritaglio 21:9 con scorrimento che segue Manny;
+- fondali ridisegnati con l'AI (download a parte) e gli strumenti per farli;
+- `make_voices.bat`: voci di Manny ricampionate a 48 kHz.
 
-**Il repository non contiene file del gioco.** Fondali e voci li generi tu partendo dalla tua copia.
+**Il repository non contiene file del gioco.** Le voci le generi tu dalla tua copia; i fondali AI sono un download separato.
 
-Installazione: metti questa cartella nella cartella del gioco (ad esempio come `GrimFandango_pimped`) e usa i `.bat`
-descritti sopra. Nel gioco scegli il formato 16:9 nel menu *Speciale*.
+Installazione: estrai lo zip del codice nella cartella del gioco e, nel gioco, scegli il formato
+16:9 nel menu *Speciale*. Poi:
 
-- **Voci:** lancia `crea_voci.bat`. Crea `VOXPATCH001.LAB` dalla tua copia del gioco; per
-  tornare alle voci originali cancella quel file.
-- **Fondali AI:** installa GrimMod e GrimHD, poi scarica lo zip dei fondali dalla pagina
-  [Releases](../../releases) ed estrailo nella cartella del gioco.
+- **TV o monitor 16:9:** lancia `16x9_mod\install_16x9_mod.bat`.
+- **Monitor ultrawide 21:9:** metti `Lua.dll` della release in `21x9_mod\` e lancia
+  `21x9_mod\install_21x9_mod.bat`.
+- **Voci:** lancia `make_voices.bat it` (per le voci italiane). Per tornare alle voci originali
+  cancella `VOXPATCH001.LAB`.
+- **Fondali AI:** installa GrimMod e GrimHD, poi estrai nella cartella del gioco lo zip dei fondali
+  (link nella sezione *AI backgrounds*).
+- **Disinstallare:** `uninstall_all.bat`.

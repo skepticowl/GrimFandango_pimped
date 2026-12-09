@@ -1,5 +1,5 @@
 /*
- * GrimFandango_pimped (Widescreen_mod) - proxy di Lua.dll per Grim Fandango Remastered.
+ * GrimFandango_pimped (21x9_mod) - Lua.dll proxy for Grim Fandango Remastered.
  *
  * Inoltra tutte le funzioni a Lua_orig.dll (la DLL originale rinominata).
  * Intercetta solo lua_updatetasks (chiamata dal motore a ogni fotogramma):

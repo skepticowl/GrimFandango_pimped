@@ -1,12 +1,12 @@
-"""Crea VOXPATCH001.LAB: le battute di Manny ricampionate bene a 48 kHz (bassi -3 dB),
-partendo dai file VOX del gioco installato. Nessun file audio viene distribuito con la mod.
+"""Builds VOXPATCH001.LAB: Manny's voice lines properly resampled to 48 kHz (bass -3 dB),
+made from the VOX files of the installed game. No audio is distributed with the mod.
 
-uso: python crea_voci.py [lingua] [file_uscita]
-  lingua       it (predefinita), en, fr, es, de, pt  -> la lingua delle voci del tuo gioco
-  file_uscita  predefinito: <cartella gioco>/VOXPATCH001.LAB
+usage: python make_voices.py [language] [output_file]
+  language     en (default), it, fr, es, de, pt  -> the voice language of your game
+  output_file  default: <game folder>/VOXPATCH001.LAB
 
-Il gioco carica da solo i .LAB nella sua cartella: per tornare alle voci originali basta
-cancellare VOXPATCH001.LAB.
+The game loads every .LAB in its folder by itself: to go back to the original voices,
+delete VOXPATCH001.LAB.
 """
 import os, re, sys, shutil, tempfile
 from multiprocessing import Pool
@@ -14,7 +14,7 @@ from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-LANGS = ("it", "en", "fr", "es", "de", "pt")
+LANGS = ("en", "it", "fr", "es", "de", "pt")
 RATE, BASS_DB = 48000, -3.0
 
 
@@ -40,15 +40,15 @@ def make_lab(src, dst):
 
 
 def main():
-    lang = (sys.argv[1] if len(sys.argv) > 1 else "it").lower()
+    lang = (sys.argv[1] if len(sys.argv) > 1 else "en").lower()
     if lang not in LANGS:
-        sys.exit("lingua sconosciuta: %s (valide: %s)" % (lang, ", ".join(LANGS)))
+        sys.exit("unknown language: %s (valid: %s)" % (lang, ", ".join(LANGS)))
     import analyze_lib
     from lab import entries
     from build_voices import work
     dst = sys.argv[2] if len(sys.argv) > 2 else os.path.join(analyze_lib.G, "VOXPATCH001.LAB")
 
-    # nomi originali (con maiuscole) dei file voce, come nei VOX*.LAB del gioco
+    # original (mixed-case) names of the voice files, as in the game's VOX*.LAB
     orig = {}
     for lab in ['VOX0000.LAB', 'VOX0001.LAB', 'VOX0002.LAB', 'VOX0003.LAB', 'VOX0004.LAB']:
         for nm, _, _ in entries(os.path.join(analyze_lib.G, lab)):
@@ -56,22 +56,22 @@ def main():
     rx = re.compile(r"^%s_..ma\d" % lang)
     names = sorted(orig[k] for k in analyze_lib.idx if rx.search(k))
     if not names:
-        sys.exit("nessuna battuta di Manny trovata per la lingua '%s'" % lang)
-    print("%d battute di Manny (%s) da elaborare..." % (len(names), lang))
+        sys.exit("no Manny lines found for language '%s'" % lang)
+    print("%d Manny lines (%s) to process..." % (len(names), lang))
 
-    tmp = tempfile.mkdtemp(prefix="gfp_voci_")
+    tmp = tempfile.mkdtemp(prefix="gfp_voices_")
     try:
         with Pool(min(16, os.cpu_count() or 4)) as p:
             skipped = [r for r in p.imap_unordered(work, [(n, tmp, RATE, BASS_DB) for n in names], chunksize=8) if r[1]]
-        # build_voices scrive i nomi in minuscolo: ripristina quelli originali
+        # build_voices writes lowercase names: restore the original ones
         for f in os.listdir(tmp):
             os.rename(os.path.join(tmp, f), os.path.join(tmp, orig[f]))
         n, size = make_lab(tmp, dst)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print("fatto: %d file, %.0f MB -> %s" % (n, size / 1e6, dst))
+    print("done: %d files, %.0f MB -> %s" % (n, size / 1e6, dst))
     if skipped:
-        print("saltati (stereo, restano originali): %d" % len(skipped))
+        print("skipped (stereo, left original): %d" % len(skipped))
 
 
 if __name__ == "__main__":

@@ -138,7 +138,7 @@ def process(data, bg_name, log=print):
             if k not in FORCE and not sure(scores, best):
                 if os.path.exists(dst):
                     os.remove(dst)
-                log(f"   ritaglio {f}: fondale incerto ({', '.join(f'{a} {b*100:.0f}%' for a, b in sorted(scores.items(), key=lambda t: -t[1])[:2])}): resta GrimHD")
+                log(f"   overlay {f}: unsure which background ({', '.join(f'{a} {b*100:.0f}%' for a, b in sorted(scores.items(), key=lambda t: -t[1])[:2])}): keeping GrimHD")
                 continue
             bc, ac = gh_bg[Y:Y+H, X:X+W], ai_bg[Y:Y+H, X:X+W]
             outs, changed = [], []
@@ -165,10 +165,10 @@ def process(data, bg_name, log=print):
                     cv2.imwrite(os.path.join(tmp, "g%03d.png" % i), fr)
                 ffmpeg_encode(tmp, fps, dst)
             done.append(f)
-            log(f"   ritaglio {f}: rigenerato ({len(outs)} fotogr., parte nuova {np.mean(changed)*100:.0f}%, "
-                f"somiglianza {scores[stem]*100:.0f}%)")
+            log(f"   overlay {f}: rebuilt ({len(outs)} frames, changed part {np.mean(changed)*100:.0f}%, "
+                f"similarity {scores[stem]*100:.0f}%)")
         except Exception as e:
-            log(f"   ritaglio {f}: ERRORE {e}")
+            log(f"   overlay {f}: ERROR {e}")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return done

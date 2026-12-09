@@ -1,15 +1,15 @@
 #version 330
-// [GrimFandango_pimped] quad finale. Marca il quad a schermo intero (filtri del pixel shader) e,
-// se GFW_CROP < 1, ritaglia in verticale con scorrimento (Widescreen_mod, 16:9 -> 21:9).
-// gfw_offset / gfw_zoom arrivano dalla DLL (Lua.dll proxy, GFWide.ini Enabled=1);
-// senza DLL valgono 0 e si usa GFW_CROP centrato.
+// [GrimFandango_pimped] final quad. Marks the full-screen quad (for the pixel shader filters) and,
+// if GFW_CROP < 1, crops vertically with scrolling (21x9_mod, 16:9 -> 21:9).
+// gfw_offset / gfw_zoom come from the DLL (Lua.dll proxy, GFWide.ini Enabled=1);
+// without the DLL they are 0 and GFW_CROP is applied centred.
 in vec3 vs_Position;
 in vec2 vs_TexCoord;
 out vec2 ps_TexCoord;
 out float ps_gfwFull;
 uniform float gfw_offset;
 uniform float gfw_zoom;
-const float GFW_CROP = 0.75;   // 1.0 = TV 16:9 (nessun ritaglio), 0.75 = Widescreen_mod 21:9
+const float GFW_CROP = 0.75;   // 1.0 = 16x9_mod (no crop), 0.75 = 21x9_mod
 void main ()
 {
   vec4 tmpvar_1;

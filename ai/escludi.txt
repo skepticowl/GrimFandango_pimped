@@ -1,2 +1,0 @@
-# fondali da non rielaborare con l'AI (uno per riga)
-lr_0_rstbg   # collage fotografico con persone reali: l'AI altera i volti
