@@ -1,0 +1,10 @@
+Enhance this pre-rendered video game background into a stunning high-quality modern render.
+It must stay pixel-aligned with the original: identical composition, camera, perspective, framing and aspect ratio (4:3).
+Every object must keep its exact position, size and outline: walls, floor edges, doors, windows, furniture, props, lamps, decorations.
+Do not add, remove or move anything (no extra objects, no people or characters, no text).
+In particular do NOT add any lamp, desk lamp, light fixture, candle, plant, book, decoration, furniture or prop that is not already visible in the original image. Empty surfaces must stay empty.
+Do not add windows, and do not turn opaque surfaces (wall panels, tiles, paintings, posters) into glass, stained glass or glowing surfaces. Keep the same type, shape and design of every object (do not redesign tents, signs, machines or furniture).
+Make it rich and cinematic: realistic materials (velvet, fabric, plaster, stone, polished wood, brushed metal, translucent stained glass), soft global illumination, light shafts and colored light spilling through existing windows and glass, warm light from the existing lamps, depth and subtle reflections.
+Strict rules: every surface keeps its original color (do not recolor carpets, walls, frames, furniture or metal); screens, monitors, lamps and lights that are dark or off in the original stay dark or off and must not glow; no new light sources.
+Also forbidden: railings, balustrades, handles, papers, trash cans, bollards, string lights, people or figures, water, puddles, flooded or wet floors, waterfalls, city skylines, lit building windows; do not extend roofs, canopies or arches, do not light fireplaces, and keep carpets as carpets (not wood) and murals as they are. Dark areas and dark windows stay dark.
+Keep the Art Deco and Day of the Dead style.

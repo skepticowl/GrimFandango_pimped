@@ -1,0 +1,32 @@
+# Build output (distribute via GitHub Releases, not in git)
+*.dll
+*.obj
+*.exp
+*.lib
+*.pdb
+
+# Python
+__pycache__/
+*.pyc
+
+# Working data: derived from the game's copyrighted assets, never commit
+ai_todo/
+ai_done/
+ai_review/
+ai_pilot/
+ai_report.txt
+ai_gemini_log.txt
+audio/samples/
+*.LAB
+*.lab
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mkv
+*.wav
+
+# Local config / logs / secrets
+GFWide.log
+.env
+*.key

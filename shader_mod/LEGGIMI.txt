@@ -1,0 +1,4 @@
+Shader per la TV 16:9 (configurazione normale): nessun ritaglio, filtri attivi
+(anti-dithering 0.4, FXAA 0.5). Le impostazioni sono in cima a textured_gamma_quad_p.glsl.
+Si installano con Widescreen_mod\disattiva_Widescreen_mod.bat (copia in x86\shaders\compiled\).
+Per il monitor 21:9 usa Widescreen_mod\installa_Widescreen_mod.bat.
