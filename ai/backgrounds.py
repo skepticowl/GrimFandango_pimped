@@ -3,9 +3,6 @@
   python backgrounds.py export          -> copy the 2560x1920 GrimHD backgrounds to ai_todo/<year>/<area>/
   python backgrounds.py install         -> align the images in ai_done/ and install them into Mods/gfai
   python backgrounds.py install --force -> also reinstall images that are already installed
-  python backgrounds.py install --force --installed-only
-                                        -> redo only the backgrounds currently in Mods/gfai
-                                           (e.g. after changing COLOR_LOCK / LUMA_LOCK)
   python backgrounds.py remove <name>   -> remove one background from the mod (GrimHD's is used again)
 
 Images in ai_done must have the same name as the background (any of png, jpg, webp).
@@ -17,7 +14,7 @@ import cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import overlays
 
-HOME = os.environ.get("GFP_HOME") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # GrimFandango_pimped folder
+HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # GrimFandango_pimped folder
 GAME = os.environ.get("GF_GAME") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(GAME, "Mods", "grimhd", "assets")
 MOD = os.path.join(GAME, "Mods", "gfai")
@@ -39,15 +36,9 @@ MAX_RESIDUAL = 2.0   # largest local error left after correction, px
 # background. 0 = off, 1 = full. COLOR_SIGMA = radius in pixels (at 2560x1920).
 COLOR_LOCK = 0.85
 COLOR_SIGMA = 40
-# brightness lock: image models tend to brighten scenes. This pulls the large-scale
-# brightness back to the original (keeping the mood) while new local light and detail stay.
-# 0 = off, 1 = same overall brightness as GrimHD. LUMA_SIGMA = radius in pixels (at 2560x1920).
-LUMA_LOCK = 0.85
-LUMA_SIGMA = 160
 
 
 def color_lock(orig, out, strength=COLOR_LOCK, sigma=COLOR_SIGMA):
-    out = luma_lock(orig, out)
     if strength <= 0:
         return out
     a = cv2.cvtColor(orig, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -58,20 +49,6 @@ def color_lock(orig, out, strength=COLOR_LOCK, sigma=COLOR_SIGMA):
     d = blur(small(a[..., 1:])) - blur(small(b[..., 1:]))
     d = cv2.resize(d, (W, H), interpolation=cv2.INTER_CUBIC)
     b[..., 1:] += d * strength
-    return cv2.cvtColor(np.clip(b, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
-
-
-def luma_lock(orig, out, strength=LUMA_LOCK, sigma=LUMA_SIGMA):
-    if strength <= 0:
-        return out
-    a = cv2.cvtColor(orig, cv2.COLOR_BGR2LAB).astype(np.float32)
-    b = cv2.cvtColor(out, cv2.COLOR_BGR2LAB).astype(np.float32)
-    small = lambda x: cv2.resize(x, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
-    blur = lambda x: cv2.GaussianBlur(x, (0, 0), sigma / 4)
-    # multiplicative, so local contrast and detail are kept
-    ratio = (blur(small(a[..., 0])) + 8) / (blur(small(b[..., 0])) + 8)
-    ratio = cv2.resize(ratio, (W, H), interpolation=cv2.INTER_CUBIC)
-    b[..., 0] *= ratio ** strength
     return cv2.cvtColor(np.clip(b, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
 
 
@@ -154,7 +131,7 @@ def side_by_side(orig, out, path):
     cv2.imwrite(path, np.hstack([a, b, ov]), [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
-def install(force=False, installed_only=False):
+def install(force=False):
     idx = index()
     os.makedirs(DONE, exist_ok=True)
     os.makedirs(REVIEW, exist_ok=True)
@@ -179,8 +156,6 @@ def install(force=False, installed_only=False):
             d, name = idx[key]
             src = os.path.join(root, f)
             dst = os.path.join(MOD, "assets", d, name)
-            if installed_only and not os.path.exists(dst):
-                continue
             if not force and os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
                 skip += 1; continue
             orig = cv2.imread(os.path.join(SRC, d, name))
@@ -237,6 +212,6 @@ def remove(name):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "export": export()
-    elif cmd == "install": install("--force" in sys.argv, "--installed-only" in sys.argv)
+    elif cmd == "install": install("--force" in sys.argv)
     elif cmd == "remove" and len(sys.argv) > 2: remove(sys.argv[2])
     else: print(__doc__)
