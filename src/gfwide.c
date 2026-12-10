@@ -11,6 +11,8 @@
 #include <windows.h>
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
+#include <ctype.h>
 #include "exports.h"
 
 /* ---------------- API Lua 3.1 (variante Grim), risolta da Lua_orig.dll ---------------- */
@@ -99,6 +101,7 @@ static float ini_f(const char *key, float def)
     return (float)atof(buf);
 }
 
+static int g_fp_state;
 static void init_once(void)
 {
     HMODULE h;
@@ -132,6 +135,8 @@ static void init_once(void)
     }
     logf_("GFWide avviato. zoom=%.3f margin=%.0f speed=%.1f flip=%d recth=%.0f\n",
           cfg_zoom, cfg_margin, cfg_speed, cfg_flip, cfg_rect_h);
+    logf_("File dei mod per i filmati: %s\n", g_fp_state == 1 ? "attivo" :
+          g_fp_state < 0 ? "NON attivo (eseguibile diverso da quello previsto)" : "non inizializzato");
 
     h = GetModuleHandleA("Lua_orig.dll");
     if (!h) h = LoadLibraryA("Lua_orig.dll");
@@ -428,9 +433,165 @@ __declspec(naked) void gfw_updatetasks(void)
     }
 }
 
+
+/* ---------------- File dei mod letti dal lettore dei filmati (completa GrimMod) ----------------
+ * GrimMod sostituisce i file dei .LAB agganciando solo apri/leggi/chiudi del motore e restituisce
+ * un FILE* della UCRT al posto del numero di file del motore (1..128). Il lettore dei filmati SMUSH
+ * usa anche posizione/salto/dimensione: con un FILE* quelle funzioni falliscono e il gioco si chiude.
+ * Qui si agganciano le funzioni mancanti: se il "file" e' un FILE* (valore > 128) si usa la UCRT
+ * (la stessa DLL di GrimMod), altrimenti si prosegue nel motore. Solo per l'eseguibile GOG v5 noto:
+ * se i byte attesi non corrispondono non si tocca nulla. */
+typedef int  (__cdecl *pf_fseek)(void *, long, int);
+typedef long (__cdecl *pf_ftell)(void *);
+typedef int  (__cdecl *pf_feof)(void *);
+static pf_fseek u_fseek;
+static pf_ftell u_ftell;
+static pf_feof  u_feof;
+
+#define MODDED(f) ((unsigned int)(f) > 0x80u)
+
+static int ucrt_ok(void)
+{
+    HMODULE m;
+    if (u_fseek) return 1;
+    m = GetModuleHandleA("ucrtbase.dll");
+    if (!m) return 0;
+    u_ftell = (pf_ftell)GetProcAddress(m, "ftell");
+    u_feof  = (pf_feof)GetProcAddress(m, "feof");
+    u_fseek = (pf_fseek)GetProcAddress(m, "fseek");
+    return u_fseek && u_ftell && u_feof;
+}
+
+typedef struct { DWORD addr; int len; const char *bytes; void *hook; void **tramp; const char *name; } patch_t;
+static int g_fp_state;   /* 0 = non provato, 1 = applicato, -1 = eseguibile diverso */
+static void *t_seek, *t_tell, *t_eof, *t_size, *t_write, *t_c930, *t_cc60, *t_d8b0;
+
+static int __cdecl hk_seek(void *f, long off, int whence)
+{
+    if (MODDED(f) && ucrt_ok()) return u_fseek(f, off, whence) ? 1 : 0;
+    return ((int (__cdecl *)(void *, long, int))t_seek)(f, off, whence);
+}
+static long __cdecl hk_tell(void *f)
+{
+    if (MODDED(f) && ucrt_ok()) return u_ftell(f);
+    return ((long (__cdecl *)(void *))t_tell)(f);
+}
+static int __cdecl hk_eof(void *f)
+{
+    if (MODDED(f) && ucrt_ok()) return u_feof(f) ? 1 : 0;
+    return ((int (__cdecl *)(void *))t_eof)(f);
+}
+/* scrittura e altre funzioni: per i file dei mod (sola lettura) non fanno nulla */
+static int __cdecl hk_write(void *f, void *a, int b)
+{
+    if (MODDED(f)) return 0;
+    return ((int (__cdecl *)(void *, void *, int))t_write)(f, a, b);
+}
+static int __cdecl hk_c930(void *f, void *a, int b)
+{
+    if (MODDED(f)) return 0;
+    return ((int (__cdecl *)(void *, void *, int))t_c930)(f, a, b);
+}
+static int __cdecl hk_d8b0(void *f)
+{
+    if (MODDED(f)) return 0;
+    return ((int (__cdecl *)(void *))t_d8b0)(f);
+}
+/* cc60 ha argomenti variabili (tipo fprintf): si inoltra con un salto, senza toccare lo stack */
+static __declspec(naked) void hk_cc60(void)
+{
+    __asm {
+        mov eax, [esp + 4]
+        cmp eax, 0x80
+        ja skip
+        jmp dword ptr [t_cc60]
+    skip:
+        xor eax, eax
+        ret
+    }
+}
+
+/* Dimensione per nome: se il file e' sostituito da un mod (stessa ricerca di GrimMod,
+ * Mods\*\assets\*\<nome minuscolo>) restituisce la dimensione di quel file. */
+static int modded_size(const char *name, long *size)
+{
+    char low[MAX_PATH], pat[MAX_PATH], path[MAX_PATH];
+    WIN32_FIND_DATAA a, b;
+    HANDLE ha, hb;
+    int i, found = 0;
+    if (!name || strlen(name) >= 200) return 0;
+    for (i = 0; name[i]; i++) low[i] = (char)tolower((unsigned char)name[i]);
+    low[i] = 0;
+    ha = FindFirstFileA("Mods\\*", &a);
+    if (ha == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || a.cFileName[0] == '.') continue;
+        sprintf(pat, "Mods\\%s\\assets\\*", a.cFileName);
+        hb = FindFirstFileA(pat, &b);
+        if (hb == INVALID_HANDLE_VALUE) continue;
+        do {
+            WIN32_FILE_ATTRIBUTE_DATA fa;
+            if (!(b.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || b.cFileName[0] == '.') continue;
+            sprintf(path, "Mods\\%s\\assets\\%s\\%s", a.cFileName, b.cFileName, low);
+            if (GetFileAttributesExA(path, GetFileExInfoStandard, &fa) &&
+                !(fa.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                *size = (long)fa.nFileSizeLow;
+                found = 1;
+            }
+        } while (!found && FindNextFileA(hb, &b));
+        FindClose(hb);
+    } while (!found && FindNextFileA(ha, &a));
+    FindClose(ha);
+    return found;
+}
+static long __cdecl hk_size(const char *name)
+{
+    long sz;
+    if (modded_size(name, &sz)) return sz;
+    return ((long (__cdecl *)(const char *))t_size)(name);
+}
+
+static patch_t g_patches[] = {
+    { 0x41cb20, 7, "\x55\x8b\xec\x53\x8b\x5d\x08", (void *)hk_seek,  &t_seek,  "seek" },
+    { 0x41ca80, 7, "\x55\x8b\xec\x53\x8b\x5d\x08", (void *)hk_tell,  &t_tell,  "tell" },
+    { 0x41c9e0, 7, "\x55\x8b\xec\x53\x8b\x5d\x08", (void *)hk_eof,   &t_eof,   "eof" },
+    { 0x41c930, 7, "\x55\x8b\xec\x53\x8b\x5d\x08", (void *)hk_c930,  &t_c930,  "c930" },
+    { 0x41e1b0, 6, "\x55\x8b\xec\x83\xec\x08",     (void *)hk_write, &t_write, "write" },
+    { 0x41cc60, 9, "\x55\x8b\xec\x81\xec\x04\x04\x00\x00", (void *)hk_cc60, &t_cc60, "cc60" },
+    { 0x41d8b0, 6, "\x55\x8b\xec\x8b\x45\x08",     (void *)hk_d8b0,  &t_d8b0,  "d8b0" },
+    { 0x41f110, 9, "\x55\x8b\xec\x81\xec\x1c\x02\x00\x00", (void *)hk_size, &t_size, "size" },
+};
+
+static void install_file_patches(void)
+{
+    int i, n = sizeof(g_patches) / sizeof(g_patches[0]);
+    unsigned char *mem;
+    DWORD old, delta = (DWORD)GetModuleHandleA(NULL) - 0x400000;   /* l'eseguibile puo' essere rilocato */
+    for (i = 0; i < n; i++)      /* tutti o nessuno */
+        if (memcmp((void *)(g_patches[i].addr + delta), g_patches[i].bytes, g_patches[i].len) != 0) { g_fp_state = -1; return; }
+    mem = (unsigned char *)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!mem) return;
+    for (i = 0; i < n; i++) {
+        patch_t *p = &g_patches[i];
+        unsigned char *t = mem + i * 32, *a = (unsigned char *)(p->addr + delta);
+        memcpy(t, a, p->len);                                   /* trampolino: prologo originale */
+        t[p->len] = 0xE9;                                        /* + salto al resto della funzione */
+        *(DWORD *)(t + p->len + 1) = (DWORD)(a + p->len) - (DWORD)(t + p->len + 5);
+        *p->tramp = t;
+        VirtualProtect(a, p->len, PAGE_EXECUTE_READWRITE, &old);
+        a[0] = 0xE9;
+        *(DWORD *)(a + 1) = (DWORD)p->hook - (DWORD)(a + 5);
+        memset(a + 5, 0x90, p->len - 5);
+        VirtualProtect(a, p->len, old, &old);
+    }
+    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+    g_fp_state = 1;
+}
+
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r)
 {
     (void)h; (void)r;
+    if (reason == DLL_PROCESS_ATTACH) install_file_patches();
     if (reason == DLL_PROCESS_DETACH && g_log) { fclose(g_log); g_log = NULL; }
     return TRUE;
 }

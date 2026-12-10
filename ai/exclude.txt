@@ -8,3 +8,5 @@ deathrobe_0_set
 nautical_0_chest
 siberian_0_set
 suitset_0_
+ul_bk_o            # underwater ship (year 4): the AI ship does not match the ul_o / ul_p movies
+ul_bk_p

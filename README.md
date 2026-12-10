@@ -19,6 +19,7 @@ It builds on [GrimMod](https://github.com/TheHexagonCodes/grimmod) and the
 | `16x9_mod` | For TVs and normal 16:9 screens: final-pass shader with anti-dithering (bilateral filter), FXAA on 3D characters, optional bicubic resampling, sharpening and gamma | the game only |
 | `21x9_mod` | For ultrawide monitors: the same filters, plus a 21:9 crop of the game's 16:9 picture that scrolls up and down to follow Manny | the game only |
 | AI backgrounds | Redrawn backgrounds aligned pixel-for-pixel to GrimHD, with matching overlays and animations (ready-made download, or make your own with `ai/`) | GrimMod + GrimHD |
+| In-scene movies | Recoloured movies that play over the AI backgrounds (elevators, crowds...), with the `Lua.dll` fix that lets the game load them from a mod | AI backgrounds |
 | `make_voices.bat` | Rebuilds Manny's voice lines at 48 kHz from your own game files | Python |
 
 ## Before / after
@@ -66,8 +67,22 @@ Switch back with `16x9_mod\install_16x9_mod.bat`. Remove everything with `uninst
 ### AI backgrounds
 
 **Ready-made:** install GrimMod and GrimHD first, then download
-[`GrimFandango_pimped_AI_backgrounds_v0.3.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.3.0/GrimFandango_pimped_AI_backgrounds_v0.3.zip)
-(1.8 GB, years 1–4) and extract it into the game folder (it creates `Mods\gfai`). To remove it, delete `Mods\gfai`.
+[`GrimFandango_pimped_AI_backgrounds_v0.4.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.4.0/GrimFandango_pimped_AI_backgrounds_v0.4.zip)
+(1.8 GB, years 1–4) and extract it into the game folder. It creates `Mods\gfai` (the backgrounds) and
+`GrimFandango_pimped_movies` (the in-scene movies, see below). To remove the backgrounds, delete `Mods\gfai`.
+
+**Updating from an older version:** delete `Mods\gfai` before extracting the new zip. Some files were
+removed on purpose (for example the keno board numbers and the underwater ship, which now use GrimHD),
+and extracting over the old folder would keep them.
+
+**In-scene movies:** some animations (elevators, crowds and a few others)
+are small 640x480 movies, not images. GrimHD does not
+upscale them, so they showed the old colours over the AI backgrounds. The zip has recoloured versions:
+run `GrimFandango_pimped_movies\install_movies.bat` after extracting. The game can only load these
+movies from a mod with the `Lua.dll` proxy, so the script installs it too (with scrolling off;
+the 21:9 mod uses the same `Lua.dll`). Without the proxy the game would crash when a movie starts,
+which is why the movies are not copied into `Mods\gfai` directly. `uninstall_all.bat` removes them
+together with the proxy.
 
 **Make your own** (or redo rooms you do not like):
 
@@ -82,7 +97,7 @@ python ai\backgrounds.py remove <name>       # goes back to the GrimHD backgroun
 `install_ai_backgrounds.bat` runs the `install` step. Results go into `Mods\gfai`, which takes priority
 over `Mods\grimhd`. Images that move or deform too much are rejected (thresholds in `ai\backgrounds.py`,
 details in `ai_report.txt`). **Check every image:** image models sometimes add objects or change colours.
-Image models also tend to lift the shadows: `TONE_MATCH` in `aiackgrounds.py` brings the dark and
+Image models also tend to lift the shadows: `TONE_MATCH` in `ai\backgrounds.py` brings the dark and
 middle tones back to GrimHD's for each room, while the brightest tones (lamps, windows, new light)
 stay as the model drew them.
 Rooms listed in `ai\exclude.txt` are never redrawn. The prompt is in `ai\prompt.txt`.
@@ -106,6 +121,10 @@ asserts in `RES.C`.)
 - `Lua.dll` is a proxy for the game's Lua 3.1 runtime. It hooks `lua_updatetasks` once per
   frame, reads Manny's position (`GetActorPos` + `WorldToScreen`) and passes a vertical
   offset to the shader through the `gfw_offset` uniform.
+- The same `Lua.dll` fixes movie loading from mods: GrimMod hands the game C `FILE*` pointers as
+  file handles, while the game's movie player also seeks, tells and asks for file sizes, which
+  GrimMod does not hook, and asserts in `RES.C`. The proxy patches those functions in memory
+  (after checking their bytes) so mod files work there too.
 
 ## Credits and license
 
@@ -143,5 +162,7 @@ Installazione: estrai lo zip del codice nella cartella del gioco e, nel gioco, s
 - **Voci:** lancia `make_voices.bat it` (per le voci italiane). Per tornare alle voci originali
   cancella `VOXPATCH001.LAB`.
 - **Fondali AI:** installa GrimMod e GrimHD, poi estrai nella cartella del gioco lo zip dei fondali
-  (link nella sezione *AI backgrounds*).
+  (link nella sezione *AI backgrounds*). Se aggiorni da una versione precedente, cancella prima `Mods\gfai`.
+- **Filmati in scena** (ascensori, folle...): dopo aver estratto lo zip lancia
+  `GrimFandango_pimped_movies\install_movies.bat`, che installa anche il `Lua.dll` necessario per caricarli.
 - **Disinstallare:** `uninstall_all.bat`.
