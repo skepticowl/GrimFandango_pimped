@@ -49,6 +49,16 @@ Geometry is aligned pixel-for-pixel, so characters, overlays and walk boxes stil
 
 The first time any mod is installed, the original shaders are saved to `GrimFandango_pimped_backup`.
 
+### Launcher
+
+`launcher\Grim Fandango.cmd` opens a small window. Pick the version to play: the full mod (GrimHD + AI backgrounds),
+GrimHD only, or the original game with no mods (useful to find out where a problem comes from). Then
+click **16:9** or **21:9**: the launcher sets everything up and starts the game, so you do not need the
+scripts below. 21:9 needs `Lua.dll` in `21x9_mod\` (see below) and is not available for the original game.
+Whatever a version switches off is moved to `GrimFandango_pimped_backup\disabled`, not deleted, and
+`uninstall_all.bat` puts it back. From a command line:
+`launcher\GrimLauncher.ps1 -Apply 16:9|21:9 -Version full|grimhd|original`.
+
 ### 16x9_mod: TVs and normal monitors
 
 Run `16x9_mod\install_16x9_mod.bat`. Tune the filters in the settings block at the top of
@@ -156,6 +166,9 @@ sui fondali GrimHD di TheHexagonCodes. Contiene:
 Installazione: estrai lo zip del codice nella cartella del gioco e, nel gioco, scegli il formato
 16:9 nel menu *Speciale*. Poi:
 
+- **Launcher:** `launcher\Grim Fandango.cmd` apre una finestra. Scegli la versione (mod completa, solo
+  GrimHD o gioco originale senza mod, utile per capire da dove nasce un problema) e premi **16:9** o **21:9**:
+  il launcher prepara tutto e avvia il gioco, senza bisogno degli script qui sotto.
 - **TV o monitor 16:9:** lancia `16x9_mod\install_16x9_mod.bat`.
 - **Monitor ultrawide 21:9:** metti `Lua.dll` della release in `21x9_mod\` e lancia
   `21x9_mod\install_21x9_mod.bat`.
