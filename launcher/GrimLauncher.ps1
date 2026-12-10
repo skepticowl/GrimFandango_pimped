@@ -1,14 +1,17 @@
 ﻿# GrimFandango_pimped launcher: pick 16:9 or 21:9 and a version (full mod, GrimHD only, original game), then play.
 # Put the "launcher" folder inside the GrimFandango_pimped folder (which sits in the game folder) and run
 # "Grim Fandango.cmd". Without a window: GrimLauncher.ps1 -Apply 16:9|21:9 -Version full|grimhd|original
+# Add -Play to start the game too and wait until it closes (for Steam or other front-ends:
+# point the shortcut at powershell.exe with: -WindowStyle Hidden -File "...\GrimLauncher.ps1" -Play -Apply 16:9 -Version full)
 param([ValidateSet("", "16:9", "21:9")][string]$Apply,
-      [ValidateSet("", "full", "grimhd", "original")][string]$Version)
+      [ValidateSet("", "full", "grimhd", "original")][string]$Version,
+      [switch]$Play)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 function Show-Error([string]$msg) {
-    if ($Apply -or $Version) { Write-Error $msg } else { [Windows.Forms.MessageBox]::Show($msg, "Grim Fandango", "OK", "Warning") | Out-Null }
+    if (($Apply -or $Version) -and -not $Play) { Write-Error $msg } else { [Windows.Forms.MessageBox]::Show($msg, "Grim Fandango", "OK", "Warning") | Out-Null }
 }
 
 # --- where things are -------------------------------------------------------------------------
@@ -127,18 +130,20 @@ function Set-Version([string]$v, [string]$mode) {
     if ($HasAi) { Set-AI ($v -eq "full") }
 }
 
-if ($Apply -or $Version) {
+$Exe = Join-Path $Game "GrimFandango.exe"
+if ($Apply -or $Version -or $Play) {
     try {
         if (-not $Apply) { $Apply = Get-Mode }
         if (-not $Version) { $Version = Get-Version }
         Set-Version $Version $Apply
-        "Version: " + (Get-Version) + "   Format: " + (Get-Mode)
-    } catch { Write-Error $_.Exception.Message; exit 1 }
+        if (-not $Play) { "Version: " + (Get-Version) + "   Format: " + (Get-Mode); return }
+    } catch { Show-Error $_.Exception.Message; exit 1 }
+    # waits for the game, so Steam sees it as running until it closes
+    (Start-Process -FilePath $Exe -WorkingDirectory $Game -PassThru).WaitForExit()
     return
 }
 
 # --- window --------------------------------------------------------------------------------------
-$Exe = Join-Path $Game "GrimFandango.exe"
 $form = New-Object Windows.Forms.Form
 $form.Text = "Grim Fandango"
 $form.StartPosition = "CenterScreen"
