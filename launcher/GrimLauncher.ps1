@@ -105,12 +105,13 @@ function Set-Mode([string]$mode) {
             if (-not (Test-Path $ProxySrc)) { throw "21:9 needs Lua.dll: download it from the release page and put it in 21x9_mod." }
             Rename-Item $Lua "Lua_orig.dll"
         }
-        if (Test-Path $ProxySrc) { Copy-Item $ProxySrc $Lua -Force }
         if (-not (Test-Path $Ini)) { Copy-Item (Join-Path $src "GFWide.ini") $Ini }
         (Get-Content $Ini) -replace '^Enabled=0', 'Enabled=1' | Set-Content $Ini
     } elseif (Test-Path $Ini) {
         (Get-Content $Ini) -replace '^Enabled=1', 'Enabled=0' | Set-Content $Ini
     }
+    # once the proxy is installed (21:9 or the movies), keep it up to date with 21x9_mod\Lua.dll in both formats
+    if ((Test-Path $LuaOrg) -and (Test-Path $ProxySrc)) { Copy-Item $ProxySrc $Lua -Force }
     foreach ($s in $Shaders) { Copy-Item (Join-Path $src $s) $Shd -Force }
 }
 
