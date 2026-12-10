@@ -66,7 +66,7 @@ Switch back with `16x9_mod\install_16x9_mod.bat`. Remove everything with `uninst
 ### AI backgrounds
 
 **Ready-made:** install GrimMod and GrimHD first, then download
-[`GrimFandango_pimped_AI_backgrounds_v0.2.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.3.0/GrimFandango_pimped_AI_backgrounds_v0.2.zip)
+[`GrimFandango_pimped_AI_backgrounds_v0.3.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.3.0/GrimFandango_pimped_AI_backgrounds_v0.3.zip)
 (1.8 GB, years 1–4) and extract it into the game folder (it creates `Mods\gfai`). To remove it, delete `Mods\gfai`.
 
 **Make your own** (or redo rooms you do not like):
