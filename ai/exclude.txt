@@ -10,3 +10,7 @@ siberian_0_set
 suitset_0_
 ul_bk_o            # underwater ship (year 4): the AI ship does not match the ul_o / ul_p movies
 ul_bk_p
+ps_0_widha         # submarine scenes (year 4): the AI lighting clashes with the ps movies
+ps_1_barfg
+ps_2_subla
+ps_4_intro

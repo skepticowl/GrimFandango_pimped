@@ -67,15 +67,15 @@ Switch back with `16x9_mod\install_16x9_mod.bat`. Remove everything with `uninst
 ### AI backgrounds
 
 **Ready-made:** install GrimMod and GrimHD first, then download
-[`GrimFandango_pimped_AI_backgrounds_v0.4.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.4.0/GrimFandango_pimped_AI_backgrounds_v0.4.zip)
+[`GrimFandango_pimped_AI_backgrounds_v0.5.zip`](https://github.com/skepticowl/GrimFandango_pimped/releases/download/v0.5.0/GrimFandango_pimped_AI_backgrounds_v0.5.zip)
 (1.8 GB, years 1–4) and extract it into the game folder. It creates `Mods\gfai` (the backgrounds) and
 `GrimFandango_pimped_movies` (the in-scene movies, see below). To remove the backgrounds, delete `Mods\gfai`.
 
 **Updating from an older version:** delete `Mods\gfai` before extracting the new zip. Some files were
-removed on purpose (for example the keno board numbers and the underwater ship, which now use GrimHD),
+removed on purpose (for example the keno board numbers, the underwater ship and the submarine scenes, which now use GrimHD),
 and extracting over the old folder would keep them.
 
-**In-scene movies:** some animations (elevators, crowds and a few others)
+**In-scene movies:** some animations (elevators, crowds, conveyor belts, doors, vaults and about 40 others)
 are small 640x480 movies, not images. GrimHD does not
 upscale them, so they showed the old colours over the AI backgrounds. The zip has recoloured versions:
 run `GrimFandango_pimped_movies\install_movies.bat` after extracting. The game can only load these
