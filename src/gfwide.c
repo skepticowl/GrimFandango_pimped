@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 #include <ctype.h>
 #include "exports.h"
 
@@ -70,6 +71,8 @@ static float cfg_focus     = 0.6f;   /* punto di Manny da tenere al centro (0 = 
 static float cfg_cut       = 50.0f;  /* salto di Manny sullo schermo in un fotogramma = stacco di camera */
 static int   cfg_settle    = 20;     /* fotogrammi dopo il cambio scena in cui la vista segue senza scorrere */
 static float cfg_dead      = 24.0f;  /* zona morta: la vista si muove solo se il punto esce di tanto */
+static int   cfg_walkmap   = 1;      /* scorrimento proporzionale all'area camminabile della scena */
+static float cfg_walkdead  = 4.0f;   /* zona morta in quel modo (pixel su 480) */
 static int   cfg_log       = 1;
 
 static char  g_dir[MAX_PATH];
@@ -126,6 +129,8 @@ static void init_once(void)
     cfg_dead    = ini_f("DeadZone", 24);
     cfg_cut     = ini_f("CutJump", 50);
     cfg_settle  = (int)ini_f("SettleFrames", 20);
+    cfg_walkmap = (int)ini_f("WalkMap", 1);
+    cfg_walkdead = ini_f("WalkDeadZone", 4);
     cfg_log     = (int)ini_f("Log", 1);
 
     if (cfg_log) {
@@ -235,6 +240,189 @@ static int set_loaded(void)
     return 1;
 }
 
+/* ---------------- Aree camminabili della scena (settori "walk" del file .set) ----------------
+ * Alla scena nuova si legge il .set dai DATA*.LAB e si tengono i settori camminabili, raggruppati
+ * in zone collegate (settori che hanno vertici in comune). La vista mappa la posizione dei piedi di
+ * Manny dentro l'altezza sullo schermo della sua zona su tutta la corsa dello scorrimento: cosi' anche
+ * dove Manny si muove in una striscia piccola (es. cb_1_intha) si vede tutto il fondale. */
+#define MAXWV 8192
+#define MAXWS 2048
+static float w_v[MAXWV][3];
+static float w_sy[MAXWV];             /* y sullo schermo (spazio 480) della camera attuale */
+static unsigned char w_ok[MAXWV];     /* proiezione valida */
+static int   w_first[MAXWS], w_n[MAXWS], w_comp[MAXWS];
+static int   w_nv, w_ns;
+static int   w_dirty;                 /* va riproiettato */
+static int   w_cur_comp = -1;         /* zona in cui si trova Manny */
+static float g_mpos[3];               /* posizione di Manny nel mondo */
+static char  w_loaded_for[64];
+
+static int uf_find(int *p, int i) { while (p[i] != i) { p[i] = p[p[i]]; i = p[i]; } return i; }
+
+static void parse_set(char *buf)
+{
+    char *line = buf, *next, *p;
+    int in_sector = 0, is_walk = 0, reading = 0;
+    float x, y, z;
+    while (line && *line) {
+        next = strchr(line, '\n');
+        if (next) *next++ = 0;
+        p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (!strncmp(p, "sector", 6) && (p[6] == ' ' || p[6] == '\t')) {
+            in_sector = 1; is_walk = 0; reading = 0;
+        } else if (in_sector && !strncmp(p, "type", 4) && (p[4] == ' ' || p[4] == '\t')) {
+            is_walk = strstr(p + 4, "walk") != NULL;
+        } else if (in_sector && !strncmp(p, "vertices:", 9)) {
+            reading = is_walk && w_ns < MAXWS;
+            if (reading) { w_first[w_ns] = w_nv; p += 9; }
+        } else if (!strncmp(p, "numtris", 7) || !strncmp(p, "section", 7)) {
+            if (reading) {
+                w_n[w_ns] = w_nv - w_first[w_ns];
+                if (w_n[w_ns] >= 3) w_ns++; else w_nv = w_first[w_ns];
+            }
+            reading = 0;
+            if (!strncmp(p, "section", 7)) in_sector = 0;
+        }
+        if (reading && w_nv < MAXWV && sscanf(p, "%f %f %f", &x, &y, &z) == 3) {
+            w_v[w_nv][0] = x; w_v[w_nv][1] = y; w_v[w_nv][2] = z; w_nv++;
+        }
+        line = next;
+    }
+}
+
+/* Cerca <nome>.set nei DATA*.LAB della cartella del gioco e ne legge i settori camminabili. */
+static void load_walk(const char *setname)
+{
+    WIN32_FIND_DATAA fd;
+    HANDLE hf;
+    char pat[MAX_PATH], path[MAX_PATH];
+    int found = 0, i, j, *par;
+    w_nv = w_ns = 0; w_cur_comp = -1;
+    strcpy(w_loaded_for, setname);
+    sprintf(pat, "%s\\DATA*.LAB", g_dir);
+    hf = FindFirstFileA(pat, &fd);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    do {
+        FILE *f;
+        unsigned char h[16];
+        unsigned n, strsz, k, *ents = NULL;
+        char *names = NULL;
+        sprintf(path, "%s\\%s", g_dir, fd.cFileName);
+        f = fopen(path, "rb");
+        if (!f) continue;
+        if (fread(h, 1, 16, f) == 16 && !memcmp(h, "LABN", 4)) {
+            n = *(unsigned *)(h + 8); strsz = *(unsigned *)(h + 12);
+            ents = (unsigned *)malloc(16 * n); names = (char *)malloc(strsz + 1);
+            if (ents && names && fread(ents, 16, n, f) == n && fread(names, 1, strsz, f) == strsz) {
+                names[strsz] = 0;
+                for (k = 0; k < n; k++) {
+                    unsigned no = ents[k * 4], off = ents[k * 4 + 1], sz = ents[k * 4 + 2];
+                    if (no < strsz && !_stricmp(names + no, setname)) {
+                        char *buf = (char *)malloc(sz + 1);
+                        if (buf && fseek(f, off, SEEK_SET) == 0 && fread(buf, 1, sz, f) == sz) {
+                            buf[sz] = 0; parse_set(buf); found = 1;
+                        }
+                        free(buf);
+                        break;
+                    }
+                }
+            }
+        }
+        free(ents); free(names);
+        fclose(f);
+    } while (!found && FindNextFileA(hf, &fd));
+    FindClose(hf);
+
+    /* zone collegate: settori con un vertice in comune */
+    par = (int *)malloc(sizeof(int) * (w_ns ? w_ns : 1));
+    for (i = 0; i < w_ns; i++) par[i] = i;
+    for (i = 0; i < w_ns; i++) {
+        int a, b;
+        for (j = i + 1; j < w_ns; j++) {
+            if (uf_find(par, i) == uf_find(par, j)) continue;
+            for (a = w_first[i]; a < w_first[i] + w_n[i]; a++) {
+                for (b = w_first[j]; b < w_first[j] + w_n[j]; b++)
+                    if (fabsf(w_v[a][0] - w_v[b][0]) < 1e-3f && fabsf(w_v[a][1] - w_v[b][1]) < 1e-3f &&
+                        fabsf(w_v[a][2] - w_v[b][2]) < 1e-3f) break;
+                if (b < w_first[j] + w_n[j]) break;
+            }
+            if (a < w_first[i] + w_n[i]) par[uf_find(par, i)] = uf_find(par, j);
+        }
+    }
+    for (i = 0; i < w_ns; i++) w_comp[i] = uf_find(par, i);
+    free(par);
+    w_dirty = 1;
+    logf_("aree camminabili di %s: %s, %d settori, %d vertici\n", setname, found ? "trovato" : "NON trovato", w_ns, w_nv);
+}
+
+/* Settore camminabile in cui si trova Manny (punto nel poligono in x,y; a parita' quota piu' vicina). */
+static int manny_comp(void)
+{
+    int s, i, j, best = -1;
+    float bestd = 1e9f, x = g_mpos[0], y = g_mpos[1], z = g_mpos[2];
+    for (s = 0; s < w_ns; s++) {
+        int f = w_first[s], n = w_n[s], c = 0;
+        float zmin = 1e9f, zmax = -1e9f, d;
+        for (i = 0, j = n - 1; i < n; j = i++) {
+            float *a = w_v[f + i], *b = w_v[f + j];
+            if (((a[1] > y) != (b[1] > y)) && (x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0])) c = !c;
+            if (a[2] < zmin) zmin = a[2];
+            if (a[2] > zmax) zmax = a[2];
+        }
+        if (!c) continue;
+        d = z < zmin ? zmin - z : z > zmax ? z - zmax : 0.0f;
+        if (d < bestd) { bestd = d; best = s; }
+    }
+    if (best < 0 || bestd > 1.0f) {   /* fuori da tutti i settori: vertice piu' vicino */
+        bestd = 1e9f; best = -1;
+        for (s = 0; s < w_ns; s++)
+            for (i = w_first[s]; i < w_first[s] + w_n[s]; i++) {
+                float dx = w_v[i][0] - x, dy = w_v[i][1] - y, dz = w_v[i][2] - z;
+                float d = dx * dx + dy * dy + dz * dz;
+                if (d < bestd) { bestd = d; best = s; }
+            }
+        if (bestd > 4.0f) best = -1;     /* oltre 2 unita': non e' in nessuna zona nota */
+    }
+    return best < 0 ? -1 : w_comp[best];
+}
+
+/* Proietta i vertici camminabili con la camera attuale (dentro un blocco Lua). */
+static void project_walk(lua_Object fw2s)
+{
+    int i;
+    float sx, sy, s = 480.0f / cfg_rect_h;
+    for (i = 0; i < w_nv; i++) {
+        w_ok[i] = (unsigned char)project(fw2s, w_v[i][0], w_v[i][1], w_v[i][2], &sx, &sy);
+        sx *= s; sy *= s;
+        if (w_ok[i] && (sx < -160.0f || sx > 800.0f || sy < -480.0f || sy > 960.0f)) w_ok[i] = 0;
+        w_sy[i] = sy;
+    }
+    w_dirty = 0;
+}
+
+/* Altezza sullo schermo (0..480) della zona camminabile di Manny; 0 se non disponibile. */
+static int walk_range(float *ymin, float *ymax)
+{
+    int s, i, n = 0;
+    float lo = 1e9f, hi = -1e9f;
+    if (w_cur_comp < 0) return 0;
+    for (s = 0; s < w_ns; s++) {
+        if (w_comp[s] != w_cur_comp) continue;
+        for (i = w_first[s]; i < w_first[s] + w_n[s]; i++) {
+            if (!w_ok[i]) continue;
+            if (w_sy[i] < lo) lo = w_sy[i];
+            if (w_sy[i] > hi) hi = w_sy[i];
+            n++;
+        }
+    }
+    if (!n) return 0;
+    if (lo < 0) lo = 0;
+    if (hi > 480.0f) hi = 480.0f;
+    *ymin = lo; *ymax = hi;
+    return hi - lo >= 8.0f;
+}
+
 /* Posizione verticale sullo schermo di piedi (r[3]) e testa (r[1]) di Manny; r[0], r[2] = x. */
 static int get_manny_rect_unsafe(float r[4])
 {
@@ -261,11 +449,18 @@ static int get_manny_rect_unsafe(float r[4])
                     p[i] = (float)L_getnumber(o);
                 }
                 if (g_trace) logf_("  [trace] pos ok=%d %.3f %.3f %.3f\n", ok, p[0], p[1], p[2]);
+                if (ok) { g_mpos[0] = p[0]; g_mpos[1] = p[1]; g_mpos[2] = p[2]; }
                 TRACE("WorldToScreen piedi");
                 if (ok) ok = project(fw2s, p[0], p[1], p[2], &r[2], &r[3]);
                 TRACE("WorldToScreen testa");
                 if (ok) ok = project(fw2s, p[0], p[1], p[2] + cfg_head, &r[0], &r[1]);
                 TRACE("fatto");
+                if (ok && cfg_walkmap) {
+                    if (_stricmp(w_loaded_for, g_setname) != 0) load_walk(g_setname);
+                    if (g_frame % 60 == 0) w_dirty = 1;   /* la camera puo' essere cambiata */
+                    if (w_dirty && w_nv) project_walk(fw2s);
+                    w_cur_comp = w_ns ? manny_comp() : -1;
+                }
                 if (ok && (g_frame % 120 == 0))
                     logf_("frame %u: pos %.3f %.3f %.3f\n", g_frame, p[0], p[1], p[2]);
             }
@@ -374,7 +569,7 @@ void gfw_frame(void)
              * e' cambiata di colpo rispetto all'ultima nota (stacco di camera) */
             if (missing > 2 && settle == 0) why = "Manny ricomparso, scorre";
             if (py1 >= 0 && (fabsf(y1 - py1) > cfg_cut || fabsf(y2 - py2) > cfg_cut)) {
-                settle = 5; why = "stacco di camera";
+                settle = 5; why = "stacco di camera"; w_dirty = 1;
             }
             missing = 0;
             py1 = y1; py2 = y2;
@@ -383,10 +578,23 @@ void gfw_frame(void)
                 float t = g_target < 0 ? max_top * 0.5f : g_target;
                 /* centra la vista su un punto del busto di Manny (Focus) con una zona morta;
                  * unico vincolo: la testa resta visibile. */
-                float want = y1 + (y2 - y1) * cfg_focus - view_h * 0.5f;
+                float want = y1 + (y2 - y1) * cfg_focus - view_h * 0.5f, dead = cfg_dead, wlo, whi;
+                if (cfg_walkmap && walk_range(&wlo, &whi)) {
+                    /* piedi in cima all'area camminabile = vista in alto, in fondo = vista in basso */
+                    float u = (y2 - wlo) / (whi - wlo);
+                    static float plo = -1, phi = -1;
+                    if (u < 0) u = 0;
+                    if (u > 1) u = 1;
+                    want = u * max_top;
+                    dead = cfg_walkdead;
+                    if (fabsf(wlo - plo) > 2.0f || fabsf(whi - phi) > 2.0f) {
+                        logf_("frame %u: area camminabile di Manny y %.0f-%.0f (%s, zona %d)\n", g_frame, wlo, whi, g_setname, w_cur_comp);
+                        plo = wlo; phi = whi;
+                    }
+                }
                 if (settle > 0) t = want;            /* subito dopo uno stacco: posizione esatta */
-                else if (want > t + cfg_dead) t = want - cfg_dead;
-                else if (want < t - cfg_dead) t = want + cfg_dead;
+                else if (want > t + dead) t = want - dead;
+                else if (want < t - dead) t = want + dead;
                 /* i piedi restano sempre visibili (hanno la precedenza sulla testa) */
                 if (y1 - cfg_margin < t) t = y1 - cfg_margin;
                 if (y2 + cfg_margin > t + view_h) t = y2 + cfg_margin - view_h;
