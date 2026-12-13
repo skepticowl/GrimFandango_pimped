@@ -2,8 +2,6 @@
 
 **Website with interactive before/after comparisons: https://skepticowl.github.io/GrimFandango_pimped/**
 
-*[Versione italiana più sotto](#italiano)*
-
 > **Disclaimer.** This is an unofficial, non-commercial fan project. It is not affiliated with,
 > endorsed or sponsored by Disney, Lucasfilm, LucasArts or Double Fine Productions.
 > *Grim Fandango* and all related names and trademarks belong to their respective owners.
@@ -21,6 +19,10 @@ It builds on [GrimMod](https://github.com/TheHexagonCodes/grimmod) and the
 | AI backgrounds | Redrawn backgrounds aligned pixel-for-pixel to GrimHD, with matching overlays and animations (ready-made download, or make your own with `ai/`) | GrimMod + GrimHD |
 | In-scene movies | Recoloured movies that play over the AI backgrounds (elevators, crowds...), with the `Lua.dll` fix that lets the game load them from a mod | AI backgrounds |
 | `make_voices.bat` | Rebuilds Manny's voice lines at 48 kHz from your own game files | Python |
+| `launcher` | Picks the version (full mod, GrimHD only, original game) and the screen format, then starts the game | the game only |
+
+The repository contains no game files: you build the voices from your own copy, and the AI backgrounds
+and movies are a separate download.
 
 ## Before / after
 
@@ -51,8 +53,8 @@ The first time any mod is installed, the original shaders are saved to `GrimFand
 
 ### Launcher
 
-`launcher\Grim Fandango.cmd` opens a small window. Pick the version to play: the full mod (GrimHD + AI backgrounds),
-GrimHD only, or the original game with no mods (useful to find out where a problem comes from). Then
+`launcher\Grim Fandango.cmd` opens a small window. Pick the version to play: the full mod
+(GrimHD + AI backgrounds), GrimHD only, or the original game with no mods (useful to find out where a problem comes from). Then
 click **16:9** or **21:9**: the launcher sets everything up and starts the game, so you do not need the
 scripts below. 21:9 needs `Lua.dll` in `21x9_mod\` (see below) and is not available for the original game.
 Whatever a version switches off is moved to `GrimFandango_pimped_backup\disabled`, not deleted, and
@@ -82,13 +84,12 @@ Switch back with `16x9_mod\install_16x9_mod.bat`. Remove everything with `uninst
 `GrimFandango_pimped_movies` (the in-scene movies, see below). To remove the backgrounds, delete `Mods\gfai`.
 
 **Updating from an older version:** delete `Mods\gfai` before extracting the new zip. Some files were
-removed on purpose (for example the keno board numbers, the underwater ship and the submarine scenes, which now use GrimHD),
-and extracting over the old folder would keep them.
+removed on purpose (for example the keno board numbers, the underwater ship and the submarine scenes,
+which now use GrimHD), and extracting over the old folder would keep them.
 
 **In-scene movies:** some animations (elevators, crowds, conveyor belts, doors, vaults and about 40 others)
-are small 640x480 movies, not images. GrimHD does not
-upscale them, so they showed the old colours over the AI backgrounds. The zip has recoloured versions:
-run `GrimFandango_pimped_movies\install_movies.bat` after extracting. The game can only load these
+are small 640x480 movies, not images. GrimHD does not upscale them, so they showed the old colours
+over the AI backgrounds. The zip has recoloured versions: run `GrimFandango_pimped_movies\install_movies.bat` after extracting. The game can only load these
 movies from a mod with the `Lua.dll` proxy, so the script installs it too (with scrolling off;
 the 21:9 mod uses the same `Lua.dll`). Without the proxy the game would crash when a movie starts,
 which is why the movies are not copied into `Mods\gfai` directly. `uninstall_all.bat` removes them
@@ -109,8 +110,7 @@ over `Mods\grimhd`. Images that move or deform too much are rejected (thresholds
 details in `ai_report.txt`). **Check every image:** image models sometimes add objects or change colours.
 Image models also tend to lift the shadows: `TONE_MATCH` in `ai\backgrounds.py` brings the dark and
 middle tones back to GrimHD's for each room, while the brightest tones (lamps, windows, new light)
-stay as the model drew them.
-Rooms listed in `ai\exclude.txt` are never redrawn. The prompt is in `ai\prompt.txt`.
+stay as the model drew them. Rooms listed in `ai\exclude.txt` are never redrawn. The prompt is in `ai\prompt.txt`.
 
 ### Voices
 
@@ -123,6 +123,12 @@ voices, delete that file.
 Tools in `audio\`: `mcmp.py` decodes the game's MCMP/VIMA voice files, `build_voices.py` resamples,
 `make_lab.py` packs a folder into a `.LAB`. (A GrimMod mod folder does not work for voices: the game
 asserts in `RES.C`.)
+
+### Uninstall
+
+`uninstall_all.bat` restores the original shaders and `Lua.dll`, removes the recoloured movies and puts back
+anything the launcher switched off. GrimMod, GrimHD (`Mods\grimhd`), the AI backgrounds (`Mods\gfai`) and
+`VOXPATCH001.LAB` are left alone: delete them by hand if you want.
 
 ## How it works (short)
 
@@ -144,38 +150,3 @@ asserts in `RES.C`.)
 
 GrimFandango_pimped is released under the **GNU GPL v3** (see `LICENSE`), as required by the ScummVM-derived code.
 
----
-
-## Italiano
-
-> **Avviso.** Progetto amatoriale non ufficiale e senza scopo di lucro, non affiliato né approvato da
-> Disney, Lucasfilm, LucasArts o Double Fine Productions. *Grim Fandango* e i relativi marchi
-> appartengono ai rispettivi proprietari. Serve una copia del gioco acquistata legalmente.
-> Se sei titolare dei diritti e vuoi che qualcosa venga rimosso, apri una issue: lo toglieremo subito.
-
-GrimFandango_pimped è un insieme di aggiunte per **Grim Fandango Remastered** (GOG) basato su GrimMod e
-sui fondali GrimHD di TheHexagonCodes. Contiene:
-
-- `16x9_mod`: filtri anti-dithering e FXAA per TV e monitor 16:9;
-- `21x9_mod`: ritaglio 21:9 con scorrimento che segue Manny;
-- fondali ridisegnati con l'AI (download a parte) e gli strumenti per farli;
-- `make_voices.bat`: voci di Manny ricampionate a 48 kHz.
-
-**Il repository non contiene file del gioco.** Le voci le generi tu dalla tua copia; i fondali AI sono un download separato.
-
-Installazione: estrai lo zip del codice nella cartella del gioco e, nel gioco, scegli il formato
-16:9 nel menu *Speciale*. Poi:
-
-- **Launcher:** `launcher\Grim Fandango.cmd` apre una finestra. Scegli la versione (mod completa, solo
-  GrimHD o gioco originale senza mod, utile per capire da dove nasce un problema) e premi **16:9** o **21:9**:
-  il launcher prepara tutto e avvia il gioco, senza bisogno degli script qui sotto.
-- **TV o monitor 16:9:** lancia `16x9_mod\install_16x9_mod.bat`.
-- **Monitor ultrawide 21:9:** metti `Lua.dll` della release in `21x9_mod\` e lancia
-  `21x9_mod\install_21x9_mod.bat`.
-- **Voci:** lancia `make_voices.bat it` (per le voci italiane). Per tornare alle voci originali
-  cancella `VOXPATCH001.LAB`.
-- **Fondali AI:** installa GrimMod e GrimHD, poi estrai nella cartella del gioco lo zip dei fondali
-  (link nella sezione *AI backgrounds*). Se aggiorni da una versione precedente, cancella prima `Mods\gfai`.
-- **Filmati in scena** (ascensori, folle...): dopo aver estratto lo zip lancia
-  `GrimFandango_pimped_movies\install_movies.bat`, che installa anche il `Lua.dll` necessario per caricarli.
-- **Disinstallare:** `uninstall_all.bat`.
