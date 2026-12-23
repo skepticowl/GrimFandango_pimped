@@ -65,8 +65,9 @@
   .hint { text-align: center; color: var(--muted); font-size: .9rem; margin: 10px 0 18px; }
 
   .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; max-width: 1040px; margin: 0 auto; }
-  .thumb { padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; aspect-ratio: 4/3; overflow: hidden; opacity: .6; transition: opacity .2s, border-color .2s; }
+  .thumb { position: relative; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; aspect-ratio: 4/3; overflow: hidden; opacity: .6; transition: opacity .2s, border-color .2s; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb span { position: absolute; left: 0; bottom: 0; padding: 1px 6px; background: rgba(0,0,0,.75); color: var(--gold); font: 11px/1.5 var(--sans); }
   .thumb:hover { opacity: .9; }
   .thumb[aria-pressed="true"] { opacity: 1; border-color: var(--gold); }
 
@@ -181,9 +182,14 @@
 </footer>
 
 <script>
-  const rooms = ["mo_1_winws", "re_0_estla", "ha_1_revls", "pk_0_widha", "do_1_winws",
-                 "ga_1_entha", "ce_0_estla", "dd_0_estws", "bv_0_gtefg", "do_0_cnrla",
-                 "lo_2_elews", "cb_1_intha"];
+  const years = {
+    1: ["mo_1_winws", "re_0_estla", "ha_0_elvos", "pk_0_widha", "do_1_winws",
+        "ga_1_entha", "bv_0_gtefg", "do_0_cnrla", "lo_2_elews", "ri_0_intws"],
+    2: ["ce_0_estla", "dd_0_estws", "cb_1_intha", "hl_0_dorrv"],
+    3: ["dr_1_dorrv"],
+    4: ["mk_0_intws"]
+  };
+  const rooms = Object.entries(years).flatMap(([year, names]) => names.map(name => ({ name, year })));
   const cmp = document.getElementById("cmp"), range = document.getElementById("range");
   const imgA = document.getElementById("imgA"), imgB = document.getElementById("imgB");
   const thumbs = document.getElementById("thumbs");
@@ -195,16 +201,16 @@
     imgB.src = `img/cmp/${name}_b.jpg`;
     thumbs.querySelectorAll(".thumb").forEach(t => t.setAttribute("aria-pressed", t === btn ? "true" : "false"));
   }
-  rooms.forEach((name, i) => {
+  rooms.forEach(({ name, year }, i) => {
     const b = document.createElement("button");
     b.className = "thumb"; b.type = "button"; b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
-    b.setAttribute("aria-label", "Show room " + name);
-    b.innerHTML = `<img loading="lazy" alt="" src="img/cmp/${name}_b.jpg">`;
+    b.setAttribute("aria-label", `Show room ${name}, year ${year}`);
+    b.innerHTML = `<img loading="lazy" alt="" src="img/cmp/${name}_b.jpg"><span>Year ${year}</span>`;
     b.addEventListener("click", () => show(name, b));
     thumbs.appendChild(b);
   });
   // preload the rest after the page is ready
-  window.addEventListener("load", () => rooms.forEach(n => { new Image().src = `img/cmp/${n}_a.jpg`; }));
+  window.addEventListener("load", () => rooms.forEach(({ name }) => { new Image().src = `img/cmp/${name}_a.jpg`; }));
 </script>
 </body>
 </html>
